@@ -1,4 +1,4 @@
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
 import h5py
 import numpy as np
@@ -68,6 +68,7 @@ def read_data_h5(
     path: str,
     sampler: Optional[SamplerH5] = None,
     context: Optional[Dict] = None,
+    keys: Optional[Sequence[str]] = None,
 ) -> Batch:
     """
     Read data stored as H5. The may could be loaded partially if chunked.
@@ -79,7 +80,10 @@ def read_data_h5(
         else:
             batch = {}
 
-        for key in f.keys():
+        if keys is None:
+            keys = f.keys()
+
+        for key in keys:
             if key not in batch and key != COMPLETION_FLAG_NAME:
                 value = f[key][()]
                 if isinstance(value, bytes):

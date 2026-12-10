@@ -118,6 +118,7 @@ class DatasetCachedH5(CoreDataset):
                 str,
                 NamedArg(Optional[Sampler], 'sampler'),
                 NamedArg(Optional[Dict], 'context'),
+                NamedArg(Optional[Dict], 'keys'),
             ],
             Batch,
         ] = read_data_h5,  # type: ignore
@@ -127,6 +128,7 @@ class DatasetCachedH5(CoreDataset):
         sampler: Optional[Sampler] = SamplerH5(),
         nb_retry: int = 10,
         retry_sleep_time_sec: float = 1.0,
+        keys_to_load: Optional[Sequence[str]] = None,
     ) -> None:
         """
         Args:
@@ -134,6 +136,7 @@ class DatasetCachedH5(CoreDataset):
                 used to handle error in a multiprocessing context where processes
                 may try to write to the same file
             retry_sleep_time_sec: sleep time between trials
+            keys_to_load: optional sequence of keys to load from the H5 file
         """
 
         super().__init__()
@@ -148,6 +151,7 @@ class DatasetCachedH5(CoreDataset):
         self.dataset_version = dataset_version
         self.sampler = sampler
         self.dataset_name = dataset_name
+        self.keys_to_load = keys_to_load
         assert len(dataset_name) > 1, 'invalid name!'
 
         # make sure that the base dataset does not depend on any non-deterministic dataset,
@@ -216,14 +220,14 @@ class DatasetCachedH5(CoreDataset):
 
         # here the data MUST be valid!
         try:
-            batch = self.read_data_fn(local_file, sampler=sampler, context=context)
+            batch = self.read_data_fn(local_file, sampler=sampler, context=context, keys=self.keys_to_load)
             if DatasetCachedH5.is_batch_none(batch):
                 return None
         except OSError:
             # maybe there was a problem during the creation of the data. H5 is valid
             # but NOT one data field so reprocess it just in case.
             self._reprocess_caches_index(local_file=local_file, index=index, context=context)
-            batch = self.read_data_fn(local_file, sampler=sampler, context=context)
+            batch = self.read_data_fn(local_file, sampler=sampler, context=context, keys=self.keys_to_load)
 
         if self.transform is not None and not dataset_h5_disable_transform:
             batch = self.transform(batch)
