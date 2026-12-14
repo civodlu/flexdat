@@ -75,6 +75,10 @@ def read_data_h5(
     """
     # Disable chunk caching: avoid memory leak with persistent worker processes
     with h5py.File(path, 'r', rdcc_nbytes=0) as f:
+        if THIS_BATCH_IS_NONE_FLAG_NAME in f.keys():
+            # special case: this batch is marked as None
+            return {THIS_BATCH_IS_NONE_FLAG_NAME: True}
+
         if sampler is not None:
             batch = sampler(f, context=context)
         else:
